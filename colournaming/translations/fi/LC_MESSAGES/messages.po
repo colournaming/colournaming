@@ -438,7 +438,7 @@ msgid ""
 " consent to participate in the study, click on the 'Start' button to "
 "begin the experiment against a neutral grey background or the 'Chromatic "
 "Start' button to begin the experiment against chromatic backgrounds."
-msgstr "Jos olet 16-vuotias tai vanhempi, ymmärrät edellä esitetyt tiedot ja osallistut vapaasta tahdostasi, voit aloittaa kokeen. Paina "Aloita"-painiketta aloittaaksesi kokeen neutraalilla, harmaalla pohjalla tai "Aloita, kromaattinen" aloittaaksesi kokeen värillisellä pohjalla."
+msgstr "Jos olet 16-vuotias tai vanhempi, ymmärrät edellä esitetyt tiedot ja osallistut vapaasta tahdostasi, voit aloittaa kokeen. Paina harmaata Aloita-painiketta aloittaaksesi testin harmaalla taustalla tai värikästä Aloita-painiketta aloittaaksesi testin värillisellä taustalla."
 
 #: colournaming/templates/index.html:42 colournaming/templates/index.html:43
 msgid "Start"
