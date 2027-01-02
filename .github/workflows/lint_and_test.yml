@@ -39,7 +39,7 @@ jobs:
       - name: Setup python
         run: uv python install
       - name: Install dependencies
-        run: uv sync --locked --extra dev
+        run: uv sync --locked --all-groups
       - name: Install Playwright browser
         run: uv run playwright install --with-deps chromium
       - name: Lint with ruff
