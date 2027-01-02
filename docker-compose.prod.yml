@@ -1,32 +1,270 @@
 services:
-  web:
-    build:
-      context: .
-    image: colournaming
-    ports:
-      - "5000:5000"
+  colournaming:
+    image: colournamer/colournamer:latest
+    volumes:
+      - ./data/colournaming/data:/app/data
     environment:
-      COLOURNAMING_CFG: /app/docker.cfg
-      PYTHONPATH: /app
-      FLASK_ENV: production
-    command: run -h 0.0.0.0 -p 5000
+      - COLOURNAMING_CFG=/app/data/production.cfg
+      - PYTHONPATH=/app
+    entrypoint: ["/bin/uv", "run", "gunicorn"]
+    command: -w 6 -b 0.0.0.0:5000 app:app
     depends_on:
-      - postgres
-    restart: unless-stopped
+      - postgres-colournaming
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "10m"
+    networks:
+      - backend
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.colournaming.rule=Host(`colornaming.net`)"
+      - "traefik.http.routers.colournaming.tls=true"
+      - "traefik.http.routers.colournaming.entrypoints=websecure"
+      - "traefik.http.routers.colournaming.tls.certresolver=le"
+      - "traefik.http.services.colournaming-service.loadbalancer.server.port=5000"
+
+  postgres-colournaming:
+    image: postgres:16
+    volumes:
+      - ./data/postgres/production/data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD_PROD:?set in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "10m"
+    networks:
+      - backend
+
+  colournamingdev:
+    image: colournamer/colournamer:develop
+    volumes:
+      - ./data/colournaming/data:/app/data
+    environment:
+      - COLOURNAMING_CFG=/app/data/dev.cfg
+      - PYTHONPATH=/app
+    entrypoint: ["/bin/uv", "run", "gunicorn"]
+    command: -w 1 -b 0.0.0.0:5000 app:app
+    depends_on:
+      - postgres-colournamingdev
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "10m"
+    extra_hosts:
+      - "magenta.colornaming.net:172.18.0.1"
+    networks:
+      - backend
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.colournamingdev.rule=Host(`dev.colornaming.net`)"
+      - "traefik.http.routers.colournamingdev.tls=true"
+      - "traefik.http.routers.colournamingdev.entrypoints=websecure"
+      - "traefik.http.routers.colournamingdev.tls.certresolver=le"
+      - "traefik.http.services.colournamingdev-service.loadbalancer.server.port=5000"
+
+  colournamingdevadmin:
+    image: datasetteproject/datasette:0.65.2
+    volumes:
+      - ./data/devadmin:/mnt
+    command: datasette -p 8001 -h 0.0.0.0 --setting force_https_urls 1 /mnt/results.sqlite
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "10m"
+    networks:
+      - backend
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dev-datasette.rule=Host(`devadmin.colornaming.net`)"
+      - "traefik.http.routers.dev-datasette.tls=true"
+      - "traefik.http.routers.dev-datasette.entrypoints=websecure"
+      - "traefik.http.routers.dev-datasette.tls.certresolver=le"
+      - "traefik.http.services.dev-datasette-service.loadbalancer.server.port=8001"
+      - "traefik.http.middlewares.devadmin-auth.basicauth.usersfile=/auth/htpasswd"
+      - "traefik.http.routers.dev-datasette.middlewares=devadmin-auth"
+
+  admin:
+    image: datasetteproject/datasette:0.65.2
+    volumes:
+      - ./data/admin:/mnt
+    command: datasette -p 8001 -h 0.0.0.0 --config force_https_urls:1 /mnt/results.sqlite
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "10m"
+    networks:
+      - backend
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.datasette.rule=Host(`admin.colornaming.net`)"
+      - "traefik.http.routers.datasette.tls=true"
+      - "traefik.http.routers.datasette.entrypoints=websecure"
+      - "traefik.http.routers.datasette.tls.certresolver=le"
+      - "traefik.http.services.datasette-service.loadbalancer.server.port=8001"
+      - "traefik.http.middlewares.admin-auth.basicauth.usersfile=/auth/htpasswd"
+      - "traefik.http.routers.datasette.middlewares=admin-auth"
+
+  postgres-colournamingdev:
+    image: postgres:16
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD_DEV:?set in .env}
+    volumes:
+      - ./data/postgres/dev/data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "10m"
+    networks:
+      - backend
+
+  colortranslator-backend:
+    image: "jstutters/colour-spinner-demo"
+    build: "./colour-spinner-demo"
+    entrypoint: "uv run fastapi run src/colourtranslator/routes.py --host=0.0.0.0 --workers 1"
+    deploy:
+      replicas: 2
+    networks:
+      - backend
+
+  colortranslator-frontend:
+    image: "jstutters/colour-spinner-demo"
+    build: "./colour-spinner-demo"
+    environment:
+      BACKEND_URL: "http://colortranslator-backend:8000"
+      PYTHONPATH: "/app/src"
+    # Default gunicorn is a single sync worker, i.e. one request at a time for
+    # the whole site, static files included. A page load needs ~35 of those
+    # serialised behind each other, so serve them concurrently instead.
+    entrypoint: "uv run gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 1 --worker-class gthread --timeout 60 frontend.app:app"
+    deploy:
+      replicas: 2
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.colourtranslator.rule=Host(`colornaming.net`) && PathPrefix(`/spinner`)"
+      - "traefik.http.routers.colourtranslator.tls=true"
+      - "traefik.http.routers.colourtranslator.entrypoints=websecure"
+      - "traefik.http.routers.colourtranslator.tls.certresolver=le"
+      - "traefik.http.routers.colourtranslator.service=frontend-service"
+      - "traefik.http.middlewares.spinner-prefix.headers.customrequestheaders.X-Forwarded-Prefix=/spinner"
+      - "traefik.http.middlewares.spinner-strip.stripprefix.prefixes=/spinner"
+      # Per-client-IP rate limits. Traefik is the edge, so the limiter keys on
+      # the real client IP by default.
+      #
+      # Sizing note: one cold load of /spinner pulls ~35 subresources plus a
+      # handful of XHRs, all from the same IP within a few hundred ms. Any
+      # limit below that 429s the tail of every single page load, so the
+      # general bucket has to comfortably exceed a full page's fan-out.
+      - "traefik.http.middlewares.spinner-ratelimit.ratelimit.average=50"
+      - "traefik.http.middlewares.spinner-ratelimit.ratelimit.period=1s"
+      - "traefik.http.middlewares.spinner-ratelimit.ratelimit.burst=100"
+      # Tighter limit for the expensive fan-out endpoints. The colour picker
+      # drives /color_picker while dragging, throttled client-side to one
+      # request per 150ms (~7/s), so this must sit above that.
+      - "traefik.http.middlewares.spinner-heavy-ratelimit.ratelimit.average=15"
+      - "traefik.http.middlewares.spinner-heavy-ratelimit.ratelimit.period=1s"
+      - "traefik.http.middlewares.spinner-heavy-ratelimit.ratelimit.burst=40"
+      - "traefik.http.routers.colourtranslator.priority=50"
+      - "traefik.http.routers.colourtranslator.middlewares=spinner-ratelimit,spinner-strip,spinner-prefix"
+      # Static assets are cheap and numerous; counting them against an API
+      # budget is what caused the 429s on the logos and SVG icons. Exempt them.
+      - "traefik.http.routers.colourtranslator-static.rule=Host(`colornaming.net`) && PathPrefix(`/spinner/static`)"
+      - "traefik.http.routers.colourtranslator-static.priority=200"
+      - "traefik.http.routers.colourtranslator-static.tls=true"
+      - "traefik.http.routers.colourtranslator-static.entrypoints=websecure"
+      - "traefik.http.routers.colourtranslator-static.tls.certresolver=le"
+      - "traefik.http.routers.colourtranslator-static.service=frontend-service"
+      - "traefik.http.routers.colourtranslator-static.middlewares=spinner-strip,spinner-prefix"
+      # Higher-priority router for the endpoints that each fan out into several
+      # backend renders / large SVG payloads. The /spinner document itself is
+      # deliberately not here: it is one request per navigation, and putting it
+      # on the strict bucket meant a reload could 429 the page itself.
+      - "traefik.http.routers.colourtranslator-heavy.rule=Host(`colornaming.net`) && (PathPrefix(`/spinner/color_picker`) || PathPrefix(`/spinner/colour_properties`) || PathPrefix(`/spinner/mobile_panels`) || PathPrefix(`/spinner/predict`) || PathPrefix(`/spinner/thesaurus`) || PathPrefix(`/spinner/translation`))"
+      - "traefik.http.routers.colourtranslator-heavy.priority=100"
+      - "traefik.http.routers.colourtranslator-heavy.tls=true"
+      - "traefik.http.routers.colourtranslator-heavy.entrypoints=websecure"
+      - "traefik.http.routers.colourtranslator-heavy.tls.certresolver=le"
+      - "traefik.http.routers.colourtranslator-heavy.service=frontend-service"
+      - "traefik.http.routers.colourtranslator-heavy.middlewares=spinner-heavy-ratelimit,spinner-strip,spinner-prefix"
+      - "traefik.http.services.frontend-service.loadbalancer.server.port=5000"
+      - "traefik.http.routers.spinner-redirect.rule=Host(`colorspinner.colornaming.com`)"
+      - "traefik.http.routers.spinner-redirect.entrypoints=websecure"
+      - "traefik.http.routers.spinner-redirect.tls=true"
+      - "traefik.http.routers.spinner-redirect.tls.certresolver=le"
+      - "traefik.http.routers.spinner-redirect.middlewares=spinner-redirectregex"
+      - "traefik.http.routers.spinner-redirect.service=noop@internal"
+      - "traefik.http.middlewares.spinner-redirectregex.redirectregex.regex=^https://colorspinner\\.colornaming\\.com(.*)"
+      - "traefik.http.middlewares.spinner-redirectregex.redirectregex.replacement=https://colornaming.net/spinner$${1}"
+      - "traefik.http.middlewares.spinner-redirectregex.redirectregex.permanent=true"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
-  postgres:
-    image: "postgres"
-    environment:
-      POSTGRES_PASSWORD: testpass
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
+      interval: 60s
       timeout: 5s
-      retries: 5
+      retries: 3
+      start_period: 10s
+    depends_on:
+      - colortranslator-backend
+    networks:
+      - backend
+      - proxy
+
+  reverse-proxy:
+    image: "traefik:v3.7.19"
+    volumes:
+      - "./traefik/letsencrypt:/letsencrypt"
+      - "./traefik/logs:/var/log/traefik"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "./data/router:/auth:ro"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "127.0.0.1:8080:8080"
+    restart: "always"
+    command:
+      - "--api.insecure=false"
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=proxy"
+      - "--entryPoints.web.address=:80"
+      - "--entryPoints.websecure.address=:443"
+      - "--entryPoints.websecure.http.tls=true"
+      - "--entryPoints.web.http.redirections.entryPoint.to=websecure"
+      - "--entryPoints.web.http.redirections.entryPoint.scheme=https"
+      # Let's Encrypt configuration
+      - "--certificatesresolvers.le.acme.email=${ACME_EMAIL:?set in .env}"
+      - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
+      - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
+    networks:
+      - proxy
+
+volumes:
+  colournaming_well-known:
+  colournamingdev_well-known:
+  colournamingdevadmin_well-known:
+  colorspinner_well-known:
+  admin_well-known:
+  letsencrypt:
+
+networks:
+  backend:
+    name: backend
+    driver: bridge
+  proxy:
+    name: proxy
+    driver: bridge
