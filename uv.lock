@@ -213,7 +213,7 @@ dependencies = [
     { name = "wtforms" },
 ]
 
-[package.optional-dependencies]
+[package.dev-dependencies]
 dev = [
     { name = "black" },
     { name = "openpyxl" },
@@ -225,7 +225,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "black", marker = "extra == 'dev'" },
     { name = "click" },
     { name = "flask" },
     { name = "flask-babel" },
@@ -235,19 +234,23 @@ requires-dist = [
     { name = "greenlet", specifier = ">=3.3.0" },
     { name = "gunicorn" },
     { name = "numpy" },
-    { name = "openpyxl", marker = "extra == 'dev'" },
     { name = "psycopg", extras = ["binary"] },
     { name = "pycountry" },
-    { name = "pyright", marker = "extra == 'dev'" },
     { name = "pytest" },
-    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=7.1.0" },
-    { name = "pytest-playwright", marker = "extra == 'dev'", specifier = ">=0.9.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11.6" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "user-agents" },
     { name = "wtforms" },
 ]
-provides-extras = ["dev"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "black" },
+    { name = "openpyxl", specifier = ">=3.1.5" },
+    { name = "pyright" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "pytest-playwright", specifier = ">=0.9.0" },
+    { name = "ruff", specifier = ">=0.11.6" },
+]
 
 [[package]]
 name = "coverage"

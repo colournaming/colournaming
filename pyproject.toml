@@ -49,9 +49,9 @@ exclude = 'targets.py'
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
-    "openpyxl",
+    "openpyxl>=3.1.5",
     "black",
     "pyright",
     "ruff>=0.11.6",
